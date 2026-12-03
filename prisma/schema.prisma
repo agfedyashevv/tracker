@@ -1,0 +1,305 @@
+// Схема базы данных tb — по tz_tech.md (иерархия: Заказчик → Проект → Этап → Задачи → Подзадачи)
+// Даты хранятся строкой "YYYY-MM-DD" (ДД.ММ.ГГГГ — только отображение), чтобы не было сдвигов часовых поясов.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  firstName    String
+  lastName     String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("Пользователь") // Администратор | Пользователь
+  superAdmin   Boolean  @default(false) // владелец пространства; не передаётся для демо
+  position     String   @default("")
+  timezone     String   @default("Europe/Moscow")
+  avatar       String   @default("av-a") // цвет аватара из макета: av-a … av-g
+  photo        String? // фото профиля в виде data URL (сжатое до 256×256)
+  perms        String[] @default([]) // индивидуальные права, см. lib/perms.ts
+  blocked      Boolean  @default(false)
+  loadLimit    Int      @default(6) // предельная загрузка для полосы нагрузки
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions         Session[]
+  ownedProjects    Project[]         @relation("ProjectOwner")
+  ownedStages      Stage[]           @relation("StageResponsible")
+  assignedTasks    Task[]            @relation("TaskAssignee")
+  participations   TaskParticipant[]
+  comments         Comment[]
+  history          HistoryEntry[]
+  registeredPays   Payment[]         @relation("PaymentRegistrar")
+  uploads          File[]
+  notifications    Notification[]
+  logs             ActionLog[]
+  projectMembers   ProjectMember[]
+  logins           LoginHistory[]
+}
+
+model Session {
+  token     String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  ip        String?
+  userAgent String?
+
+  @@index([userId])
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+model Client {
+  id          String   @id @default(cuid())
+  name        String
+  contactName String   @default("")
+  contactRole String   @default("")
+  phone       String   @default("")
+  email       String   @default("")
+  site        String   @default("")
+  note        String   @default("")
+  archived    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  projects Project[]
+  payments Payment[]
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  name        String
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id])
+  description String   @default("")
+  status      String   @default("Новый") // Новый | В работе | На паузе | Завершён | Отменён
+  start       String? // YYYY-MM-DD
+  due         String? // YYYY-MM-DD
+  ownerId     String
+  owner       User     @relation("ProjectOwner", fields: [ownerId], references: [id])
+  note        String   @default("")
+  archived    Boolean  @default(false)
+  deleted     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  stages     Stage[]
+  tasks      Task[]
+  members    ProjectMember[]
+  payments   Payment[]
+  tags       ProjectTag[]
+}
+
+model ProjectMember {
+  projectId String
+  userId    String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+}
+
+model Stage {
+  id            String   @id @default(cuid())
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name          String
+  description   String   @default("")
+  status        String   @default("Новый") // Новый | В работе | На проверке | Завершён
+  responsibleId String?
+  responsible   User?    @relation("StageResponsible", fields: [responsibleId], references: [id])
+  start         String?
+  due           String?
+  budget        Int      @default(0) // стоимость этапа в рублях
+  comment       String   @default("")
+  position      Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tasks    Task[]
+  payments Payment[]
+}
+
+model Task {
+  id          String   @id @default(cuid())
+  title       String
+  description String   @default("")
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  stageId     String?
+  stage       Stage?   @relation(fields: [stageId], references: [id])
+  status      String   @default("К выполнению") // К выполнению | В работе | На проверке | Выполнено
+  priority    String   @default("Обычный") // Низкий | Обычный | Высокий | Срочный
+  assigneeId  String?
+  assignee    User?    @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  start       String?
+  due         String? // YYYY-MM-DD
+  parentId    String?
+  parent      Task?    @relation("Subtasks", fields: [parentId], references: [id], onDelete: Cascade)
+  subtasks    Task[]   @relation("Subtasks")
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  participants TaskParticipant[]
+  comments     Comment[]
+  tags         TaskTag[]
+}
+
+model TaskParticipant {
+  taskId String
+  userId String
+  task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, userId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  text      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// История изменений: автор, дата, поле, старое и новое значение (ТЗ 9.2)
+// Связь с объектом — через пару entityType/entityId, чтобы история не удалялась вместе с объектом.
+model HistoryEntry {
+  id         String   @id @default(cuid())
+  entityType String // project | stage | task | payment | file | user | perms
+  entityId   String
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  field      String?
+  oldValue   String?
+  newValue   String?
+  text       String   @default("") // готовая строка для ленты истории
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+}
+
+// Платежи — только фактические поступления (ТЗ 10)
+model Payment {
+  id             String   @id @default(cuid())
+  amount         Int
+  date           String // YYYY-MM-DD — дата поступления
+  comment        String   @default("") // аванс, вторая часть, окончательный расчёт
+  clientId       String
+  client         Client   @relation(fields: [clientId], references: [id])
+  projectId      String
+  project        Project  @relation(fields: [projectId], references: [id])
+  stageId        String?
+  stage          Stage?   @relation(fields: [stageId], references: [id])
+  registeredById String
+  registeredBy   User     @relation("PaymentRegistrar", fields: [registeredById], references: [id])
+  deleted        Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([projectId])
+}
+
+model Tag {
+  id       String @id @default(cuid())
+  name     String @unique
+  color    String @default("#6B7E91")
+  tasks    TaskTag[]
+  projects ProjectTag[]
+}
+
+model TaskTag {
+  taskId String
+  tagId  String
+  task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  tag    Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, tagId])
+}
+
+model ProjectTag {
+  projectId String
+  tagId     String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tag       Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, tagId])
+}
+
+// Внутренний центр уведомлений (ТЗ 15)
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String // task | finance | project | file | system
+  icon      String   @default("bell") // иконка из спрайта, например check-square
+  tone      String   @default("blue") // цветовая раскладка: blue | green | red | teal | violet | steel
+  text      String // HTML с безопасной разметкой (пользовательский текст экранируется)
+  meta      String   @default("")
+  link      String   @default("")
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+}
+
+// Файлы: один файл можно привязать к нескольким объектам (ТЗ 12.4)
+model File {
+  id         String      @id @default(cuid())
+  name       String
+  size       Int // байты
+  mime       String      @default("")
+  path       String // путь в папке uploads/
+  uploaderId String
+  uploader   User        @relation(fields: [uploaderId], references: [id])
+  createdAt  DateTime    @default(now())
+  links      FileLink[]
+}
+
+model FileLink {
+  id         String   @id @default(cuid())
+  fileId     String
+  file       File     @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  entityType String // project | stage | task | comment
+  entityId   String
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+}
+
+// Общий журнал действий администратора (ТЗ 9.3)
+model ActionLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  type      String // create | update | delete | restore | auth | perms | file | payment
+  entity    String   @default("")
+  text      String
+  createdAt DateTime @default(now())
+}
+
+// История входов: дата/время, IP, устройство и браузер (ТЗ 19.1)
+model LoginHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ip        String   @default("")
+  userAgent String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
