@@ -7,7 +7,12 @@ function pad(n: number): string {
 }
 
 function isoToDigits(iso: string | null | undefined): string {
-  return (iso ?? '').replace(/\D/g, '').slice(0, 8);
+  const value = (iso ?? '').trim();
+  // Из базы дата приходит как «2026-12-03», из макета — как «03.12.2026».
+  // В поле нужен порядок дд.мм.гггг, поэтому год уходит в конец.
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (isoMatch) return `${isoMatch[3]}${isoMatch[2]}${isoMatch[1]}`;
+  return value.replace(/\D/g, '').slice(0, 8);
 }
 
 /** 2 → «2», 23 → «23.», 231 → «23.1», 2312 → «23.12.», 23122026 → «23.12.2026» */
