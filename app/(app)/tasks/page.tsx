@@ -4,7 +4,7 @@ import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { can } from '@/lib/perms';
+import { can, isViewer } from '@/lib/perms';
 import { dateRu, dueTone, whenLabel } from '@/lib/format';
 import { getTaskPrefs } from '@/lib/prefs';
 import { Avatar, Avatars, PrioChip, StatusChip } from '@/lib/ui';
@@ -251,6 +251,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const canCreate = can(user, 'tasks.create');
   const canEdit = can(user, 'tasks.edit');
   const canDelete = can(user, 'tasks.delete');
+  const readOnly = isViewer(user);
 
   /* ---------- Карточка задачи в шторке (?task=) ---------- */
   const drawer = sp.task
@@ -520,6 +521,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           files={drawerFiles}
           canEdit={canEdit}
           canDelete={canDelete}
+          readOnly={readOnly}
           currentUserId={user.id}
           closeHref={closeHref}
           timeZone={user.timezone}

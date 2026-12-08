@@ -50,6 +50,7 @@ export default function TaskDrawer({
   files,
   canEdit,
   canDelete,
+  readOnly = false,
   currentUserId,
   closeHref,
   timeZone,
@@ -61,6 +62,8 @@ export default function TaskDrawer({
   files: { id: string; name: string; size: number }[];
   canEdit: boolean;
   canDelete: boolean;
+  /** Только просмотр: комментарии видны, писать нельзя */
+  readOnly?: boolean;
   currentUserId: string;
   closeHref: string;
   timeZone: string;
@@ -318,7 +321,7 @@ export default function TaskDrawer({
                         {c.user.firstName} {c.user.lastName}
                       </b>
                       <time>{whenLabel(c.createdAt, timeZone)}</time>
-                      {(c.userId === currentUserId || canDelete) && (
+                      {!readOnly && (c.userId === currentUserId || canDelete) && (
                         <form action={deleteComment}>
                           <input type="hidden" name="commentId" value={c.id} />
                           <button
@@ -349,11 +352,12 @@ export default function TaskDrawer({
               <input
                 className="input"
                 name="text"
-                placeholder="Написать комментарий…"
+                placeholder={readOnly ? 'Только просмотр: комментарии недоступны' : 'Написать комментарий…'}
                 autoComplete="off"
                 aria-label="Комментарий"
+                disabled={readOnly}
               />
-              <button type="submit" className="btn primary sm">
+              <button type="submit" className="btn primary sm" disabled={readOnly}>
                 Отправить
               </button>
             </form>

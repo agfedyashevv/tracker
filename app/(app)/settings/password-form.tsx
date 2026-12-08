@@ -9,12 +9,14 @@ function PasswordField({
   full = false,
   autoFocus = false,
   minLength,
+  disabled = false,
 }: {
   label: string;
   name: string;
   full?: boolean;
   autoFocus?: boolean;
   minLength?: number;
+  disabled?: boolean;
 }) {
   const [show, setShow] = useState(false);
   return (
@@ -30,6 +32,7 @@ function PasswordField({
           minLength={minLength}
           required
           autoFocus={autoFocus}
+          disabled={disabled}
           style={{ paddingRight: 40 }}
         />
         <button
@@ -58,7 +61,7 @@ function PasswordField({
 }
 
 /** Смена пароля в модалке (ТЗ 3.1) */
-export default function PasswordForm() {
+export default function PasswordForm({ readOnly = false }: { readOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState(changePassword, null);
 
@@ -87,10 +90,15 @@ export default function PasswordForm() {
             <form action={formAction}>
               <div className="modal-body">
                 <div className="form-grid">
-                  <PasswordField label="Текущий пароль" name="current" full autoFocus />
-                  <PasswordField label="Новый пароль" name="next" minLength={8} />
-                  <PasswordField label="Повторите пароль" name="repeat" minLength={8} />
+                  <PasswordField label="Текущий пароль" name="current" full autoFocus disabled={readOnly} />
+                  <PasswordField label="Новый пароль" name="next" minLength={8} disabled={readOnly} />
+                  <PasswordField label="Повторите пароль" name="repeat" minLength={8} disabled={readOnly} />
                 </div>
+                {readOnly && (
+                  <p className="hint" style={{ margin: '2px 0 0' }}>
+                    Только просмотр: пароль менять нельзя
+                  </p>
+                )}
                 {state?.error && <span className="field-error">{state.error}</span>}
                 {state?.ok && (
                   <p
@@ -110,7 +118,7 @@ export default function PasswordForm() {
                 <button type="button" className="btn ghost" onClick={() => setOpen(false)}>
                   Закрыть
                 </button>
-                <button type="submit" className="btn primary" disabled={pending}>
+                <button type="submit" className="btn primary" disabled={pending || readOnly}>
                   {pending ? 'Сохраняем…' : 'Сменить пароль'}
                 </button>
               </div>

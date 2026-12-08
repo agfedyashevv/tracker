@@ -6,6 +6,7 @@ import { TIMEZONES, timezoneLabel } from '@/lib/timezone';
 
 export default function ProfileForm({
   user,
+  readOnly = false,
 }: {
   user: {
     firstName: string;
@@ -15,6 +16,7 @@ export default function ProfileForm({
     timezone: string;
     role: string;
   };
+  readOnly?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(updateProfile, null);
   // Поля управляемые: после сохранения они не сбрасываются к старым значениям
@@ -34,6 +36,7 @@ export default function ProfileForm({
               name="firstName"
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
+              disabled={readOnly}
             />
           </div>
           <div className="field">
@@ -43,6 +46,7 @@ export default function ProfileForm({
               name="lastName"
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
+              disabled={readOnly}
             />
           </div>
           <div className="field">
@@ -61,6 +65,7 @@ export default function ProfileForm({
               name="position"
               value={position}
               onChange={(e) => setPosition(e.target.value)}
+              disabled={readOnly}
             />
           </div>
           <div className="field">
@@ -70,6 +75,7 @@ export default function ProfileForm({
               name="timezone"
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
+              disabled={readOnly}
             >
               {TIMEZONES.some((z) => z.value === timezone) ? null : (
                 <option value={timezone}>{timezoneLabel(timezone)}</option>
@@ -90,8 +96,12 @@ export default function ProfileForm({
         )}
       </div>
       <div className="perm-foot">
-        <span className="hint">Дата и время в интерфейсе показываются по этому часовому поясу</span>
-        <button type="submit" className="btn primary sm" disabled={pending}>
+        <span className="hint">
+          {readOnly
+            ? 'Только просмотр: профиль изменять нельзя'
+            : 'Дата и время в интерфейсе показываются по этому часовому поясу'}
+        </span>
+        <button type="submit" className="btn primary sm" disabled={pending || readOnly}>
           {pending ? 'Сохраняем…' : 'Сохранить профиль'}
         </button>
       </div>

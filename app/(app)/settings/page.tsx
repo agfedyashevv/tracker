@@ -11,6 +11,7 @@ import PasswordForm from './password-form';
 import TagsCard from './tags-card';
 import { endSession, endOtherSessions } from '@/lib/actions/settings';
 import { logout } from '@/lib/actions/auth';
+import { isViewer } from '@/lib/perms';
 import pkg from '@/package.json';
 
 function dateTime(d: Date, timeZone: string): string {
@@ -59,6 +60,8 @@ export default async function SettingsPage() {
   ]);
 
   const isAdmin = user.role === 'Администратор';
+  // Только просмотр: профиль, фото и пароль показываем, но менять нельзя
+  const readOnly = isViewer(user);
   const otherSessions = sessions.filter((s) => sessionKey(s.token) !== currentKey);
 
   return (
@@ -78,6 +81,7 @@ export default async function SettingsPage() {
                 firstName={user.firstName}
                 lastName={user.lastName}
                 avatar={user.avatar}
+                readOnly={readOnly}
               />
             </div>
             <ProfileForm
@@ -89,6 +93,7 @@ export default async function SettingsPage() {
                 timezone: user.timezone,
                 role: user.superAdmin ? 'Супер-администратор' : user.role,
               }}
+              readOnly={readOnly}
             />
           </section>
 
@@ -138,7 +143,7 @@ export default async function SettingsPage() {
                   <b>Пароль</b>
                   <span>Хранится в виде bcrypt-хеша</span>
                 </div>
-                <PasswordForm />
+                <PasswordForm readOnly={readOnly} />
               </div>
               <div className="set-row">
                 <div className="set-row-text">
@@ -254,8 +259,7 @@ export default async function SettingsPage() {
             </div>
             <div className="card-body">
               <p className="desc-text small" style={{ fontSize: 11 }}>
-                tb — трекер проектов, задач и финансов для команды 5–10 человек. Next.js +
-                PostgreSQL, интерфейс по макету концепта A «Архипелаг».
+                tb — трекер проектов, задач и финансов для команды 5–10 человек. Next.js + PostgreSQL.
               </p>
               <p className="hint" style={{ margin: '8px 0 0' }}>
                 Версия {pkg.version}

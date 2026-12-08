@@ -42,11 +42,13 @@ export default function PhotoUploader({
   firstName,
   lastName,
   avatar,
+  readOnly = false,
 }: {
   photo: string | null;
   firstName: string;
   lastName: string;
   avatar: string;
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const [current, setCurrent] = useState<string | null>(photo);
@@ -108,13 +110,13 @@ export default function PhotoUploader({
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <label
             className="btn secondary sm"
-            style={{ cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}
+            style={{ cursor: busy || readOnly ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}
           >
             <input
               type="file"
               hidden
               accept="image/png,image/jpeg,image/webp"
-              disabled={busy}
+              disabled={busy || readOnly}
               onChange={onFile}
             />
             <svg className="ic">
@@ -123,12 +125,21 @@ export default function PhotoUploader({
             {busy ? 'Сохраняем…' : current ? 'Заменить фото' : 'Загрузить фото'}
           </label>
           {current && (
-            <button type="button" className="btn ghost sm" onClick={remove} disabled={busy}>
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={remove}
+              disabled={busy || readOnly}
+            >
               Удалить
             </button>
           )}
         </div>
-        <span className="hint">JPG, PNG или WEBP до 5 МБ. Фото сжимается до 256×256.</span>
+        <span className="hint">
+          {readOnly
+            ? 'Только просмотр: фото менять нельзя'
+            : 'JPG, PNG или WEBP до 5 МБ. Фото сжимается до 256×256.'}
+        </span>
         {error && <span className="field-error">{error}</span>}
       </div>
     </div>
