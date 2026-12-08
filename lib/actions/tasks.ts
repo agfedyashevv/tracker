@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser, fullName } from '@/lib/auth';
-import { can } from '@/lib/perms';
+import { can, isViewer } from '@/lib/perms';
 import { dateRu, esc } from '@/lib/format';
 import { logHistory, logAction, notify } from '@/lib/history';
 import { setTaskPrefs, type TaskPrefs } from '@/lib/prefs';
@@ -367,7 +367,7 @@ export async function addSubtask(formData: FormData): Promise<void> {
 /** Новый комментарий к задаче */
 export async function addComment(formData: FormData): Promise<void> {
   const user = await requireUser();
-  if (!can(user, 'tasks.view')) return;
+  if (!can(user, 'tasks.view') || isViewer(user)) return;
 
   const taskId = String(formData.get('taskId') ?? '');
   const text = String(formData.get('text') ?? '').trim();
@@ -392,6 +392,7 @@ export async function addComment(formData: FormData): Promise<void> {
 /** Удаление своего комментария (ТЗ 9.1); администратор удаляет любой */
 export async function deleteComment(formData: FormData): Promise<void> {
   const user = await requireUser();
+  if (isViewer(user)) return;
   const commentId = String(formData.get('commentId') ?? '');
   const comment = await prisma.comment.findUnique({
     where: { id: commentId },

@@ -58,6 +58,9 @@ export const PERM_GROUPS: PermGroup[] = [
 
 export const ALL_PERMS: string[] = PERM_GROUPS.flatMap((g) => g.items.map((i) => i.key));
 
+/** Права на просмотр разделов — единственные, что не меняют данные */
+export const VIEW_PERMS: string[] = ALL_PERMS.filter((p) => p.endsWith('.view'));
+
 // Готовые профили (ТЗ 2.2): быстрое назначение, затем ручные правки
 // Менеджер — всё, кроме удаления проектов и платежей и прав раздела «Команда»
 const MANAGER_EXCLUDED = [
@@ -79,12 +82,14 @@ export const PRESETS: Record<string, string[]> = {
     'files.upload',
     'team.view',
   ],
+  viewer: VIEW_PERMS,
 };
 
 export const PRESET_LABELS: Record<string, string> = {
   admin: 'Администратор',
   manager: 'Менеджер',
   exec: 'Исполнитель',
+  viewer: 'Просмотр',
 };
 
 type PermUser = { role: string; perms: string[]; blocked?: boolean; superAdmin?: boolean };
@@ -93,6 +98,17 @@ export function can(user: PermUser | null | undefined, key: string): boolean {
   if (!user || user.blocked) return false;
   if (user.superAdmin) return true;
   return user.perms.includes(key);
+}
+
+/**
+ * Учётная запись «только просмотр»: в правах нет ни одного действия, кроме
+ * просмотра разделов. Такому человеку закрыты и личные изменения — профиль,
+ * фото, пароль и комментарии: это не данные команды, но всё равно запись.
+ * Фильтры, сортировка, вид раздела и плотность интерфейса остаются доступны.
+ */
+export function isViewer(user: PermUser | null | undefined): boolean {
+  if (!user || user.blocked || user.superAdmin) return false;
+  return user.perms.length > 0 && user.perms.every((p) => p.endsWith('.view'));
 }
 
 /** Эффективный набор прав: супер-админ видит всё, остальные — свой набор */
@@ -107,5 +123,6 @@ export function presetOf(perms: string[]): string {
   if (same(perms, PRESETS.admin)) return 'admin';
   if (same(perms, PRESETS.manager)) return 'manager';
   if (same(perms, PRESETS.exec)) return 'exec';
+  if (same(perms, PRESETS.viewer)) return 'viewer';
   return '';
 }

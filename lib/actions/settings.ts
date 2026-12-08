@@ -13,6 +13,7 @@ import {
   SESSION_COOKIE,
 } from '@/lib/auth';
 import { logAction } from '@/lib/history';
+import { isViewer } from '@/lib/perms';
 import {
   setDensity,
   setNotifyPrefs,
@@ -30,6 +31,7 @@ async function currentToken(): Promise<string | null> {
 
 export async function updateProfile(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
+  if (isViewer(user)) return { error: 'Только просмотр: профиль изменять нельзя' };
 
   const firstName = String(formData.get('firstName') ?? '').trim();
   const lastName = String(formData.get('lastName') ?? '').trim();
@@ -58,6 +60,7 @@ export async function updateProfile(_prev: FormState, formData: FormData): Promi
 /** Фото профиля: клиент присылает сжатый data URL */
 export async function saveProfilePhoto(formData: FormData): Promise<void> {
   const user = await requireUser();
+  if (isViewer(user)) return;
   const photo = String(formData.get('photo') ?? '');
 
   if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(photo)) return;
@@ -76,6 +79,7 @@ export async function saveProfilePhoto(formData: FormData): Promise<void> {
 
 export async function deleteProfilePhoto(): Promise<void> {
   const user = await requireUser();
+  if (isViewer(user)) return;
   await prisma.user.update({ where: { id: user.id }, data: { photo: null } });
   await logAction({
     userId: user.id,
@@ -107,6 +111,7 @@ export async function saveNotifyPrefs(_prev: FormState, formData: FormData): Pro
 
 export async function changePassword(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
+  if (isViewer(user)) return { error: 'Только просмотр: пароль менять нельзя' };
   const current = String(formData.get('current') ?? '');
   const next = String(formData.get('next') ?? '');
   const repeat = String(formData.get('repeat') ?? '');
