@@ -34,6 +34,15 @@ function ts(label: string): Date {
 }
 
 async function main() {
+  // Защита от повторной заливки: сид затирает все данные.
+  // Если база не пустая — выходим. Принудительный пересброс: SEED_FORCE=1.
+  const existing = await prisma.user.count();
+  if (existing > 0 && process.env.SEED_FORCE !== '1') {
+    console.log(`База не пустая (пользователей: ${existing}) — сид пропущен. Принудительно: SEED_FORCE=1 npm run db:seed`);
+    await prisma.$disconnect();
+    return;
+  }
+
   // Полный сброс (сида только демо-данных)
   await prisma.$transaction([
     prisma.notification.deleteMany(),
